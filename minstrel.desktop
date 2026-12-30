@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Minstrel
+GenericName=Music Player
+Comment=Play and organise your music
+Exec=minstrel
+Icon=minstrel
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=music;audio;flac;playlist;
+StartupWMClass=minstrel
+Actions=PlayPause;Next;Previous;
+
+[Desktop Action PlayPause]
+Name=Play or Pause
+Exec=minstrel play-pause
+
+[Desktop Action Next]
+Name=Next Song
+Exec=minstrel next
+
+[Desktop Action Previous]
+Name=Previous Song
+Exec=minstrel prev
