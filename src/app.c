@@ -176,9 +176,11 @@ static void stop(void)
 	set_now(NULL);
 }
 
-void play_list(Track **list, int n, int start_at)
+/* @name: what the list is called, for the simple player and "minstrel status" */
+void play_list(Track **list, int n, int start_at, const char *name)
 {
 	Track **copy;
+	char *called;
 
 	if (n <= 0)
 		return;
@@ -195,11 +197,38 @@ void play_list(Track **list, int n, int start_at)
 	}
 	copy = xmalloc(n * sizeof(Track *));
 	memcpy(copy, list, n * sizeof(Track *));
+	called = name ? xstrdup(name) : NULL;
 	free(app.ctx);
+	free(app.list_name);
 	app.ctx = copy;
 	app.nctx = n;
+	app.list_name = called;
+	app.list_gen++;
 	order_build(start_at);
 	start(app.ctx[app.order[app.order_pos]]);
+}
+
+/* Another song of the list that is playing.  When it is shuffled the song is
+ * taken from its place in the order and put in here: what was heard stays
+ * behind, what is still to come stays ahead, and "previous" leads back. */
+void play_from_list(int i)
+{
+	int at = 0, *o = app.order;
+
+	if (i < 0 || i >= app.nctx || app.ctx[i]->missing)
+		return;
+	while (at < app.nctx - 1 && o[at] != i)
+		at++;
+	if (!cfg.shuffle) {
+		app.order_pos = at;
+	} else if (at != app.order_pos) {
+		memmove(&o[at], &o[at + 1], (app.nctx - at - 1) * sizeof(int));
+		if (at < app.order_pos)
+			app.order_pos--;
+		memmove(&o[app.order_pos + 2], &o[app.order_pos + 1], (app.nctx - app.order_pos - 2) * sizeof(int));
+		o[++app.order_pos] = i;
+	}
+	start(app.ctx[i]);
 }
 
 void play_next_user(void)
@@ -275,7 +304,7 @@ void toggle_pause(void)
 				from = i;
 		}
 		if (from >= 0 || !play_again())
-			play_list(app.rows, app.nrows, from);
+			play_list(app.rows, app.nrows, from, view_name());
 	}
 	ui.redraw = 2;
 }
@@ -545,8 +574,8 @@ static void draw_lcd(Rect r)
 	if (!t) {
 		text_in(F_BLACK, 34, r, 1, C_BRONZE, APP_NAME);
 	} else {
-		SDL_Texture *cover = art_get(t, false);
 		Rect ar = { r.x + pad, r.y + pad, r.h - 2 * pad, r.h - 2 * pad };
+		SDL_Texture *cover = art_thumb(t, ar.h);
 		char sub[600];
 
 		fill(ar, C_BG_DARK);
@@ -736,7 +765,7 @@ static void draw_sidebar(Rect area)
 			if (ui.clicks >= 2) {
 				/* a double click plays it */
 				rebuild_rows();
-				play_list(app.rows, app.nrows, -1);
+				play_list(app.rows, app.nrows, -1, view_name());
 			}
 		}
 		if (rclicked(r))
@@ -793,7 +822,7 @@ static void draw_sidebar(Rect area)
 		case PM_PLAY:
 			set_source(SRC_PLAYLIST, p);
 			rebuild_rows();
-			play_list(app.rows, app.nrows, -1);
+			play_list(app.rows, app.nrows, -1, view_name());
 			break;
 		case PM_RENAME:
 			open_prompt(PROMPT_RENAME_PL, p->name, p);
@@ -914,6 +943,8 @@ static void global_keys(void)
 		app.quit = true;
 	if (key_mod(SDLK_M, true, false))
 		set_simple(!cfg.simple);
+	if (key_mod(SDLK_P, true, false) && cfg.simple && simple_is_list())
+		simple_show_list(!cfg.simple_list);
 	if (key_mod(SDLK_F, true, false) || (!typing() && key(SDLK_SLASH))) {
 		set_simple(false);
 		ui.next_focus = ID_SEARCH;
@@ -1125,6 +1156,12 @@ void app_command(const char *cmd, char *reply, size_t n)
 				"title %s\nartist %s\nalbum %s\nfile %s\nduration %d\nposition %d\n",
 				t->title, t->artist, t->album, t->path, t->duration_ms / 1000,
 				player_position_ms() / 1000);
+		}
+		if (app.nctx) {
+			size_t len = strlen(reply);
+
+			snprintf(reply + len, n - len, "list %s\nplace %d\nsongs %d\n",
+				app.list_name ? app.list_name : "", app.order_pos + 1, app.nctx);
 		}
 		{
 			size_t len = strlen(reply);

@@ -20,7 +20,7 @@ typedef struct Art {
 	int state;
 	SDL_Texture *tex;
 	int64_t used;
-	char cls;		/* 'S'mall, 'L'arge, 'B'ig */
+	char cls;		/* 'T'humbnail, 'S'mall, 'L'arge, 'B'ig */
 } Art;
 
 typedef struct Req {
@@ -37,6 +37,7 @@ typedef struct Req {
 #define MAX_SMALL 500
 #define MAX_LARGE 6
 #define MAX_BIG 4
+#define MAX_THUMB 600
 
 /* what the big cover is decoded at: the next one up from its size on screen */
 static const int big_sizes[] = { 640, 960, 1280, 1600, 2048 };
@@ -320,7 +321,7 @@ static void evict(char cls)
 		if (oldest < 0 || arts[i]->used < arts[oldest]->used)
 			oldest = i;
 	}
-	if (count > (cls == 'S' ? MAX_SMALL : cls == 'L' ? MAX_LARGE : MAX_BIG) && oldest >= 0) {
+	if (count > (cls == 'T' ? MAX_THUMB : cls == 'S' ? MAX_SMALL : cls == 'L' ? MAX_LARGE : MAX_BIG) && oldest >= 0) {
 		Art *a = arts[oldest];
 
 		SDL_DestroyTexture(a->tex);
@@ -375,7 +376,7 @@ static Track *cover_track(Track *t)
 
 static char *art_key(const Track *t, char cls, int size)
 {
-	return cls == 'B' ? xasprintf("B%d:%s", size, t->path) : xasprintf("%c%s", cls, t->path);
+	return cls == 'B' || cls == 'T' ? xasprintf("%c%d:%s", cls, size, t->path) : xasprintf("%c%s", cls, t->path);
 }
 
 /* the cache entry; the first call for it sends a worker off */
@@ -451,6 +452,18 @@ SDL_Texture *art_get(Track *t, bool large)
 	if (!t || t->missing)
 		return NULL;
 	a = request(cover_track(t), large ? 'L' : 'S', (int)((large ? 520 : 200) * (ui.scale > 1 ? ui.scale : 1)));
+	return a->state == ART_READY ? a->tex : NULL;
+}
+
+/* A very small one, decoded at the size it is shown at: the graphics card
+ * would skip most of the picture when shrinking a larger one that far. */
+SDL_Texture *art_thumb(Track *t, float size)
+{
+	Art *a;
+
+	if (!t || t->missing)
+		return NULL;
+	a = request(cover_track(t), 'T', (int)(size * ui.scale + 0.5f));
 	return a->state == ART_READY ? a->tex : NULL;
 }
 

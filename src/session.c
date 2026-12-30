@@ -35,6 +35,8 @@ void session_save(void)
 	str_addf(&b, "track %s\n", t->key);
 	str_addf(&b, "position %d\n", app.now ? player_position_ms() : 0);
 	str_addf(&b, "order %d\n", app.order_pos);
+	if (app.list_name && !strchr(app.list_name, '\n'))
+		str_addf(&b, "name %s\n", app.list_name);
 	for (int i = 0; i < app.nctx; i++)
 		n += !writable(app.ctx[i]);
 	if (!n && app.order) {
@@ -107,6 +109,7 @@ static void read_list(char **p, int n, int order_pos)
 	if (good && kept) {
 		app.ctx = ctx;
 		app.nctx = kept;
+		app.list_gen++;
 		app.order = xmalloc((kept + 1) * sizeof(int));
 		for (int i = 0; i < n; i++) {
 			if (place[order[i]] < 0)
@@ -134,6 +137,7 @@ static void album_as_list(Track *t)
 	if (!(a = t->album_ref))
 		return;
 	app.nctx = a->n;
+	app.list_gen++;
 	app.ctx = xmalloc(a->n * sizeof(Track *));
 	app.order = xmalloc((a->n + 1) * sizeof(int));
 	for (int i = 0; i < a->n; i++) {
@@ -141,6 +145,18 @@ static void album_as_list(Track *t)
 		app.order[i] = i;
 		if (a->tracks[i] == t)
 			app.order_pos = i;
+	}
+}
+
+/* a session from before the name was kept: a playlist can still be told by
+ * its songs */
+static void name_list(void)
+{
+	for (int i = 0; i < nplaylists && !app.list_name; i++) {
+		Playlist *p = playlists[i];
+
+		if (!p->smart && p->n == app.nctx && !memcmp(p->items, app.ctx, p->n * sizeof(Track *)))
+			app.list_name = xstrdup(p->name);
 	}
 }
 
@@ -165,6 +181,8 @@ void session_restore(void)
 			position = atoi(line + 9);
 		} else if (!strncmp(line, "order ", 6)) {
 			order_pos = atoi(line + 6);
+		} else if (!strncmp(line, "name ", 5) && !app.list_name) {
+			app.list_name = xstrdup(line + 5);
 		} else if (!strncmp(line, "list ", 5)) {
 			int n = atoi(line + 5);
 
@@ -180,6 +198,8 @@ void session_restore(void)
 		}
 	}
 	free(text);
+	if (app.nctx)
+		name_list();
 	/* the song itself may be gone, or on a drive that is not there */
 	if (!t || t->missing || !file_exists(t->path))
 		return;

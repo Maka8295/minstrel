@@ -59,7 +59,7 @@ static const struct {
 	INT(rg_mode), DBL(rg_preamp), INT(rg_limit),
 	DBL(volume), INT(shuffle), INT(repeat), DBL(ui_scale),
 	INT(sort_col), INT(sort_desc), INT(album_sort),
-	INT(win_w), INT(win_h), INT(sidebar_art), INT(simple),
+	INT(win_w), INT(win_h), INT(sidebar_art), INT(simple), INT(simple_list),
 };
 
 static int clampi(int v, int lo, int hi)

@@ -138,4 +138,92 @@ quit
 X
 [ "$(sed -n 's/^simple //p' "$D/out5" | tr '\n' ' ')" = "1 0 0 " ] && grep -q '^simple=1' "$D/cfg/config" \
 	&& ok "the simple player and the library trade places" || bad "faces: $(sed -n 's/^simple //p' "$D/out5" | tr '\n' ' ')"
+
+# ---------- a playlist in the simple player ----------
+# two songs of one album, three of another, one of a third, two more of the first
+mkdir -p "$D/music/C" "$D/data/playlists"
+for i in 1 2 3; do
+	ffmpeg -v error -y -f lavfi -i "sine=f=$((500 + i * 50)):d=30:r=44100" -metadata title="Third $i" -metadata artist="Else" \
+		-metadata album="Third" -metadata track="$i" "$D/music/C/$i.flac"
+done
+{ echo "#EXTM3U"; for f in A/1 A/2 C/1 C/2 C/3 B/b A/5 A/6; do echo "$D/music/$f.flac"; done; } > "$D/data/playlists/Mix.m3u8"
+unlink "$D/data/session"
+where() { # the song, the list and the place in it, for each "cmd status"
+	awk '/^title /{t=substr($0,7)} /^list /{l=substr($0,6)} /^place /{p=$2} /^songs /{printf "%s@%s:%s/%s ", t, l, p, $2}' "$1" | tr -s ' ' | sed 's/Song /S/g; s/Third /T/g; s/Elsewhere/E/g'
+}
+# the menu is at 14,46 as long as nothing was played; its rows are 24 high.
+# With a playlist the list begins at y 286: headings are 44 high, with a gap
+# of 18 above all but the first, songs 24
+run "simple=1\n" --output null > "$D/out6" <<X
+wait 1200
+click 40 29
+wait 100
+click 60 143
+wait 500
+cmd status
+cmd next
+wait 200
+cmd status
+key ctrl+p
+wait 200
+dclick 900 476
+wait 300
+cmd status
+key ctrl+p
+wait 200
+dclick 900 346
+wait 300
+cmd status
+key ctrl+p
+wait 200
+dclick 900 420
+wait 300
+cmd status
+key down
+key down
+key return
+wait 300
+cmd status
+quit
+X
+got=$(where "$D/out6")
+[ "$got" = "S1@Mix:1/8 S2@Mix:2/8 T2@Mix:4/8 T3@Mix:5/8 T1@Mix:3/8 T3@Mix:5/8 " ] \
+	&& ok "any song of a playlist can be picked, and the playlist goes on" || bad "picking from a playlist: $got"
+# (the song menu is too tall for the room below the pointer and moves up: its
+# second row, "Play Just This Album", is at y 266)
+run "simple=1\nsimple_list=1\n" --output null > "$D/out7" <<X
+wait 1200
+cmd status
+cmd play
+cmd shuffle
+wait 200
+dclick 900 342
+wait 300
+cmd status
+cmd prev
+wait 300
+cmd status
+cmd shuffle
+wait 100
+rclick 900 366
+wait 100
+click 940 266
+wait 300
+cmd status
+cmd next
+wait 200
+cmd status
+quit
+X
+got=$(where "$D/out7")
+[ "$got" = "T3@Mix:5/8 S1@Mix:2/8 T3@Mix:1/8 S2@First:2/6 S3@First:3/6 " ] \
+	&& ok "shuffled, \"previous\" leads back; an album can be played on its own" || bad "shuffle and album: $got"
+# saved by a version that did not keep the name
+cp "$D/good" "$D/data/session"
+{ printf 'minstrel-session 1\ntrack %s\nposition 3000\norder 3\nlist 8\n' "$D/music/C/2.flac"; i=0
+  for f in A/1 A/2 C/1 C/2 C/3 B/b A/5 A/6; do echo "$i $D/music/$f.flac"; i=$((i + 1)); done; } > "$D/data/session"
+printf 'wait 900\ncmd status\nquit\n' | run "simple=1\n" --output null > "$D/out8"
+printf 'wait 900\ncmd status\nquit\n' | run "simple=1\n" --output null > "$D/out9"
+[ "$(where "$D/out8")$(where "$D/out9")" = "T2@Mix:4/8 T2@Mix:4/8 " ] && grep -q '^name Mix$' "$D/data/session" \
+	&& ok "the playlist keeps its name over a restart" || bad "name: $(where "$D/out8")$(where "$D/out9")"
 exit $fail

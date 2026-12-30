@@ -790,6 +790,7 @@ static void keys_draw(void)
 		{ "Ctrl + 1 2 3 4", "Songs, Albums, Artists, Genres" },
 		{ "Ctrl + U", "Up Next" },
 		{ "Ctrl + M", "Simple player / full library" },
+		{ "Ctrl + P", "In the simple player: album / whole playlist" },
 		{ "Ctrl + L", "Show the playing song" },
 		{ "Ctrl + N", "New playlist" },
 		{ "Ctrl + I", "Song information" },
@@ -800,7 +801,7 @@ static void keys_draw(void)
 		{ "F5", "Look for new music" },
 		{ "Ctrl + Q", "Quit" },
 	};
-	Rect c = box(560, 544, "Keys");
+	Rect c = box(580, 568, "Keys");
 	float y = c.y;
 
 	for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {

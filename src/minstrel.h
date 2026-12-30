@@ -17,7 +17,7 @@
 #include <string.h>
 
 #define APP_NAME "Minstrel"
-#define APP_VERSION "0.2.0"
+#define APP_VERSION "0.3.0"
 
 /* ---------- util.c ---------- */
 
@@ -198,6 +198,7 @@ typedef struct {
 	int win_w, win_h;
 	int sidebar_art;
 	int simple;		/* the simple player instead of the library */
+	int simple_list;	/* it shows the whole playlist, not only the album */
 } Settings;
 
 extern Settings cfg;

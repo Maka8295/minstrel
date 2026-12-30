@@ -4,7 +4,9 @@ A music player for Linux, written in C: a full library with playlists, a
 simple player with one large cover, an audio path that leaves the samples
 alone, and the dungeonOS look.
 
-![The simple player](docs/simple.png)
+![The simple player with an album](docs/simple.png)
+
+![The simple player with a whole playlist, album by album](docs/playlist.png)
 
 ![The library, showing a playlist](docs/library.png)
 
@@ -15,8 +17,9 @@ alone, and the dungeonOS look.
 - **Library**: songs, albums as a grid of covers, artists, genres, instant
   search, sortable and resizable columns, star ratings, play counts.
 - **Simple player** (Ctrl+M): the album that is playing with its cover as
-  large as the window allows, the controls, and a small menu. It fits itself to
-  any window, wide, tall or tiny.
+  large as the window allows, the controls, and a small menu. While a playlist
+  plays it can show all of that instead, divided into its albums (Ctrl+P). It
+  fits itself to any window, wide, tall or tiny.
 - **Playlists**: make one from a selection, drag songs onto it, drag to
   reorder. Smart playlists keep a search up to date. Imports M3U and PLS, and
   brings playlists over from cmus and cmusplus on the first start.

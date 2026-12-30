@@ -48,6 +48,8 @@ typedef struct {
 	/* what plays, and in which order */
 	Track **ctx;
 	int nctx;
+	char *list_name;	/* the playlist, album, artist... it is; NULL: not known */
+	unsigned list_gen;	/* another one with every list that is started */
 	int *order;
 	int order_pos;
 	Track *now;
@@ -92,7 +94,8 @@ void app_player_event(const SDL_Event *e);
 void app_command(const char *cmd, char *reply, size_t n);
 void toast(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void set_source(int source, Playlist *pl);
-void play_list(Track **list, int n, int start);
+void play_list(Track **list, int n, int start, const char *name);
+void play_from_list(int i);	/* go to another song of the list that is playing */
 void play_next_user(void);
 void play_prev_user(void);
 void toggle_pause(void);
@@ -115,6 +118,9 @@ void seek_row(Rect r, Track *t, bool edges);
 
 /* simple.c */
 void simple_draw(Rect win);
+void simple_play(Track *t);
+bool simple_is_list(void);	/* what plays is more than one album */
+void simple_show_list(bool on);	/* all of it, or only the album */
 
 /* session.c */
 void session_touch(void);
@@ -132,6 +138,7 @@ void view_menu_result(int id, intptr_t arg);
 void view_reveal(Track *t);
 void view_summary(char *buf, size_t n);
 const char *track_artist_key(const Track *t);
+const char *view_name(void);	/* what the list in front is called */
 
 /* dialogs.c */
 void dialog_draw(void);
@@ -142,6 +149,7 @@ void art_shutdown(void);
 bool art_pump(void);
 SDL_Texture *art_get(Track *t, bool large);
 SDL_Texture *art_big(Track *t, int px, bool *none);
+SDL_Texture *art_thumb(Track *t, float size);	/* sharp at exactly that size */
 
 /* remote.c */
 void remote_start(void);

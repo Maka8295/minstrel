@@ -12,7 +12,7 @@ enum {
 };
 
 enum {
-	TM_PLAY = 1, TM_PLAY_NEXT, TM_QUEUE, TM_ADD_TO, TM_NEW_PL, TM_INFO, TM_RATE,
+	TM_PLAY = 1, TM_PLAY_ALBUM, TM_PLAY_NEXT, TM_QUEUE, TM_ADD_TO, TM_NEW_PL, TM_INFO, TM_RATE,
 	TM_REMOVE, TM_SHOW_ALBUM, TM_SHOW_ARTIST, TM_SHOW_FILE, TM_TOGGLE_COL,
 };
 
@@ -519,7 +519,7 @@ static void play_row(int row)
 		}
 		return;
 	}
-	play_list(app.rows, app.nrows, row);
+	play_list(app.rows, app.nrows, row, view_name());
 }
 
 static void remove_selected(void)
@@ -585,6 +585,9 @@ void open_track_menu(Track **tracks, int n, float x, float y)
 		return;
 	menu_open(ID_TRACK_MENU, x, y);
 	menu_add("Play", TM_PLAY, 0);
+	/* "Play" goes on with the playlist from there */
+	if (cfg.simple && simple_is_list() && tracks[0]->album_ref)
+		menu_add("Play Just This Album", TM_PLAY_ALBUM, 0);
 	menu_add("Play Next", TM_PLAY_NEXT, 0);
 	menu_add("Add to Up Next", TM_QUEUE, 0);
 	menu_sep();
@@ -632,18 +635,25 @@ void view_menu_result(int id, intptr_t arg)
 		return;
 	switch (id) {
 	case TM_PLAY:
-		if (cfg.simple && t[0]->album_ref) {
-			/* the album goes on from there */
+		if (cfg.simple)
+			simple_play(t[0]);
+		else if (n == 1 && app.cursor >= 0 && app.cursor < app.nrows && app.rows[app.cursor] == t[0])
+			play_row(app.cursor);
+		else
+			play_list(t, n, 0, n > 1 && t[0]->album_ref && t[0]->album_ref == t[n - 1]->album_ref ?
+					t[0]->album_ref->title : "Selected Songs");
+		break;
+	case TM_PLAY_ALBUM:
+		if (t[0]->album_ref) {
 			Album *a = t[0]->album_ref;
+			int from = 0;
 
 			for (int i = 0; i < a->n; i++) {
 				if (a->tracks[i] == t[0])
-					play_list(a->tracks, a->n, i);
+					from = i;
 			}
-		} else if (n == 1 && app.cursor >= 0 && app.cursor < app.nrows && app.rows[app.cursor] == t[0])
-			play_row(app.cursor);
-		else
-			play_list(t, n, 0);
+			play_list(a->tracks, a->n, from, a->title);
+		}
 		break;
 	case TM_PLAY_NEXT:
 		queue_tracks(t, n, true);
@@ -845,6 +855,35 @@ static void stars(float x, float cy, Track *t, bool interactive)
 	}
 }
 
+/* what the list in front is called, with the search that narrowed it */
+const char *view_name(void)
+{
+	static char name[700];
+	const char *s = "Songs";
+
+	switch (app.source) {
+	case SRC_PLAYLIST:
+		s = app.pl ? app.pl->name : "";
+		break;
+	case SRC_ALBUMS:
+		s = app.open_album ? app.open_album->title : "Albums";
+		break;
+	case SRC_ARTISTS:
+	case SRC_GENRES:
+		s = app.source == SRC_GENRES ? "All Genres" : "All Artists";
+		for (int i = 0; i < app.npane && app.pane_sel; i++) {
+			if (!strcmp(app.pane[i].key, app.pane_sel))
+				s = app.pane[i].name;
+		}
+		break;
+	}
+	if (app.search.buf[0] && app.source != SRC_ALBUMS)
+		snprintf(name, sizeof(name), "%s \xE2\x80\x9C%s\xE2\x80\x9D", s, app.search.buf);
+	else
+		snprintf(name, sizeof(name), "%s", s);
+	return name;
+}
+
 /* ---------- the strip above a view ---------- */
 
 static void play_buttons(Rect area, float *right)
@@ -857,10 +896,10 @@ static void play_buttons(Rect area, float *right)
 		return;
 	if (button(b1, "Shuffle", false)) {
 		cfg.shuffle = 1;
-		play_list(app.rows, app.nrows, -1);
+		play_list(app.rows, app.nrows, -1, view_name());
 	}
 	if (button(b2, "Play", true))
-		play_list(app.rows, app.nrows, 0);
+		play_list(app.rows, app.nrows, 0, view_name());
 	*right = b2.x - 14;
 }
 
@@ -1263,7 +1302,7 @@ static void grid_draw(Rect area)
 				app.rows_dirty = true;
 				app.scroll_group = 0;
 				if (ui.clicks >= 2)
-					play_list(a->tracks, a->n, 0);
+					play_list(a->tracks, a->n, 0, a->title);
 			}
 			if (rclicked(hit))
 				open_track_menu(a->tracks, a->n, ui.mx, ui.my);
@@ -1337,7 +1376,7 @@ static void group_draw(Rect area)
 			outline(cr, 1, C_BRASS);
 			tooltip("Double-click to play the album");
 			if (ui.pressed[0] && ui.clicks >= 2)
-				play_list(app.rows + bl->first, bl->n, 0);
+				play_list(app.rows + bl->first, bl->n, 0, a ? a->title : NULL);
 			if (ui.pressed[2])
 				open_track_menu(app.rows + bl->first, bl->n, ui.mx, ui.my);
 		}
